@@ -1,7 +1,7 @@
 # Mini Pupper 4 flips: sim to real
 
 [![tests](https://github.com/Bariest/minipupper-backflip/actions/workflows/tests.yml/badge.svg)](https://github.com/Bariest/minipupper-backflip/actions/workflows/tests.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)
 ![MuJoCo](https://img.shields.io/badge/sim-MuJoCo-orange.svg)
 ![Mini Pupper 4](https://img.shields.io/badge/robot-Mini%20Pupper%204-yellow.svg)
@@ -9,12 +9,8 @@
 **A backflip and a side flip for a 405 g quadruped with stock hobby servos, and how to make flip movements like them.** Each flip is a short keyframe table played open-loop by the firmware. The tables are made and checked in a MuJoCo simulator fitted to recordings of the real robot, then tested on the robot with 200 Hz recordings that go back into the simulator.
 
 <p align="center">
-  <img src="docs/figures/backflip_sim2real.gif" width="820" alt="Backflip 2: the real robot next to the simulator"><br>
-  <sub><b>Backflip</b> (<code>backflip2</code>): the real robot (left) and the simulator playing the same table (right), real speed, synced at take-off.</sub>
-</p>
-<p align="center">
-  <img src="docs/figures/sideflip_sim2real.gif" width="820" alt="Side flip: the real robot next to the simulator"><br>
-  <sub><b>Side flip</b> (<code>sideflip_right</code>): the real robot (left) and the simulator (right), real speed, synced at take-off.</sub>
+  <img src="docs/figures/flips_sim2real.gif" width="900" alt="The backflip and the side flip on the real robot next to the simulator, taking off at the same moment"><br>
+  <sub><b>Backflip</b> (top, <code>backflip2</code>) and <b>side flip</b> (bottom, <code>sideflip_right</code>): the real robot (left) and the simulator playing the same table (right). Real speed, all four take off at the same moment.</sub>
 </p>
 
 | | Backflip | Side flip |
@@ -138,4 +134,4 @@ Developed at [MangDang](https://www.mangdang.net), makers of Mini Pupper. Physic
 
 ## License
 
-[MIT](LICENSE), © 2026 MangDang and contributors. This covers the code, the keyframe tables, the recordings, the videos, the figures and the Mini Pupper 4 model and meshes in `model/`, which MangDang releases here under the same license.
+[Apache License 2.0](LICENSE), © 2026 MangDang and contributors. This covers the code, the keyframe tables, the recordings, the videos, the figures and the Mini Pupper 4 model and meshes in `model/`, which MangDang releases here under the same license.

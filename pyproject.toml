@@ -8,7 +8,7 @@ version = "1.1.0"
 description = "Keyframe backflips for Mini Pupper 4: MuJoCo simulation, servo-model fitting, CMA-ES trajectory optimization, real-robot analysis and a firmware player"
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
+license = { text = "Apache-2.0" }
 authors = [{ name = "MangDang" }]
 keywords = ["quadruped", "backflip", "sim-to-real", "mujoco", "trajectory-optimization", "mini-pupper"]
 dependencies = ["mujoco>=3.1", "numpy>=1.24", "matplotlib>=3.7", "pillow>=9.0", "cmaes>=0.10"]

@@ -10,7 +10,7 @@ authors:
   - name: "MangDang"
     website: "https://www.mangdang.net"
 repository-code: "https://github.com/Bariest/minipupper-backflip"
-license: MIT
+license: Apache-2.0
 version: "1.1.0"
 date-released: "2026-11-11"
 keywords:
