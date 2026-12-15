@@ -2,6 +2,7 @@
 
     python scripts/analyze_recording.py flip_81 flip_82 flip_83          # the numbers
     python scripts/analyze_recording.py flip_81 --sim k7_405 --plot cmp.png   # + sim vs real plot
+    python scripts/analyze_recording.py my_flip.csv --sim backflip2 --volts 13.8   # sim at 13.8 V (= a real 12.2 V)
     python scripts/analyze_recording.py --all                            # every recording in data/recordings
     python scripts/analyze_recording.py my_flip.csv                      # your own recording
 """
@@ -11,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from backflip import Preset, simulate  # noqa: E402
+from backflip import FITTED, Preset, simulate  # noqa: E402
 from backflip import recording as rec  # noqa: E402
 
 
@@ -21,6 +22,7 @@ def main():
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--sim", help="preset the robot played: also simulate it and compare")
     ap.add_argument("--plot", help="write a sim-vs-real figure (png)")
+    ap.add_argument("--volts", type=float, help="sim battery voltage (default: the fitted robot, 12 V)")
     a = ap.parse_args()
     names = [r["file"] for r in rec.index()] if a.all else a.recordings
     if not names:
@@ -38,7 +40,7 @@ def main():
               f"{m['roll_td']:+6.0f} / {m['yaw_td']:+4.0f} deg {m['peak_current_ma']:5.0f} mA  "
               f"{'upright' if m['upright'] else 'FELL'}")
     if a.sim:
-        s = simulate(Preset.load(a.sim))
+        s = simulate(Preset.load(a.sim), FITTED.at(a.volts)) if a.volts else simulate(Preset.load(a.sim))
         print(f"sim {a.sim}: {s.summary()}")
         if a.plot:
             from backflip.plots import sim_vs_real

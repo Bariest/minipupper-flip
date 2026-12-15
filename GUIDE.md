@@ -1,6 +1,6 @@
 # Guide: use it, tune it, make your own moves
 
-This page is for someone opening the repo for the first time. It goes from installing to flipping your own robot, then to tuning a flip and building your own moves, including a **pre-movement before the flip** and **what the reference pose is**. The deeper "why" lives in [`docs/`](docs). This page is the "how".
+This page is for someone opening the repo for the first time. It uses the two flips from the README, **Backflip 2** (`backflip2`) and the **Side flip** (`sideflip`, mirrored in `sideflip_right`). It goes from installing to flipping your own robot, then to tuning a flip and building your own moves, including a **pre-movement before the flip** and **what the reference pose is**. The deeper "why" lives in [`docs/`](docs). This page is the "how".
 
 **Contents**
 
@@ -28,16 +28,20 @@ You need Python 3.9 or newer. Videos also need `ffmpeg`. On a Linux machine with
 ## 2. Five minutes in the simulator
 
 ```bash
-python scripts/simulate.py k7_405_l2                     # the recommended flip, one robot model
-python scripts/simulate.py k7_405_l2 k7_405 --robust     # both flips on 10 robot models
-python scripts/simulate.py k7_405_l2 --video l2.mp4      # slow-motion video
-python examples/quickstart.py                            # sim vs a real flip, and a what-if edit
+python scripts/simulate.py backflip2 --volts 13.8                    # the backflip, one robot model
+python scripts/simulate.py sideflip --volts 13.8                     # the side flip (reports the roll)
+python scripts/simulate.py backflip2 sideflip --volts 13.8 --robust  # both flips on 10 robot models
+python scripts/simulate.py backflip2 --volts 13.8 --video bf2.mp4    # slow-motion video
+python examples/quickstart.py                                        # sim vs a real flip, and a what-if edit
 ```
+
+> **Why `--volts 13.8`?** The real robot runs at about 12.2 V, but its servos are a bit stronger than the sim's. The real robot at 12.2 V turns about as far as the sim does at 13.8 V, so the sim's voltage works as a correction knob. Backflip 2 at the sim's default 12 V under-rotates. [docs/08](docs/08-making-flips.md) shows the comparison.
 
 A line of output reads like this:
 
 ```
-Backflip K7 405 L2   fitted robot, 12 V, carpet: turned 244.1 deg at touchdown (2805 ms), flight 195 ms, apex 7.7 cm, first touch paws, LANDED upright
+Backflip 2   fitted robot, 13.8 V, carpet: turned 248.3 deg at touchdown (2810 ms), flight 180 ms, apex  8.2 cm, first touch paws, LANDED upright
+Side flip    fitted robot, 13.8 V, carpet: rolled 360.3 deg over its left side (peak 377.5), LANDED upright
 ```
 
 | number | meaning | good values on Mini Pupper 4 |
@@ -46,25 +50,28 @@ Backflip K7 405 L2   fitted robot, 12 V, carpet: turned 244.1 deg at touchdown (
 | **first touch** | what hits the floor first | `paws` |
 | **upright** | did it end standing | yes |
 | **rocks back** (`overshoot`) | how far it sits back nose-up after landing | under ~10° |
+| **rolled** (side flip) | how far it rolled about its long axis, and to which side | about 360° |
 
 `--robust` runs 10 robot models: 6 servo models fitted to real flips, plus weaker, stronger, slower and grippier variants. **A table is only good if it works on all of them**, because your real robot is somewhere among them. Other options are `--volts 12.5` (battery) and `--floor carpet|table|grippy|slippery|soft`.
 
 ## 3. How a table works
 
-A flip is a **table of poses** (keyframes) in [`presets/*.json`](presets). Here is K7 405 L2, printed with `Preset.load("k7_405_l2").table()` (right legs only, in degrees; the left legs mirror them):
+A flip is a **table of poses** (keyframes) in [`presets/*.json`](presets). Here is Backflip 2, printed with `Preset.load("backflip2").table()` (right legs only, in degrees; the left legs mirror them):
 
 ```
 frame  move  hold  |   FR thigh    FR knee   RR thigh    RR knee   (deg from stand)
     0  1000   500  |          0          0          0          0     stand          <- the reference
-    1   600   300  |        -31        -74        -46        -12     crouch
-    2    16    20  |        -49         26        -44        -12     front push
-    3    27    42  |        -58          4        -85         14     rear push
-    4    74    37  |       -120       -137         51        125     tuck
-    5    36    43  |        -94       -135         -8        -55     reach
-    6    27    27  |         15        -12         16         19     catch
-    7    93   158  |         22        -19         28         29     sink
+    1   600   300  |        -28        -69        -42        -22     crouch
+    2    16    20  |        -45         19        -44        -14     front push
+    3    20    52  |        -61          3        -72         -2     rear push
+    4    61    41  |       -120       -136         55        117     tuck
+    5    67   100  |       -109       -135        -74        -10     reach
+    6    33    44  |         22        -12         69         36     catch
+    7   109   162  |         45         -3         69         36     sink
     8   600   300  |          0          0          0          0     stand up
 ```
+
+The side flip uses the same format. Its left and right legs do different things (that difference is what rolls the body), so read all 12 columns of [`presets/sideflip.json`](presets/sideflip.json). [docs/08](docs/08-making-flips.md) walks through it.
 
 In the JSON:
 
@@ -83,31 +90,31 @@ In Python you can build frames in degrees instead of ticks:
 
 ```python
 from backflip import Preset, pose, STAND
-crouch = pose(front_thigh=-31, front_knee=-74, rear_thigh=-46, rear_knee=-12)   # right side; left mirrored
+crouch = pose(front_thigh=-28, front_knee=-69, rear_thigh=-42, rear_knee=-22)   # right side; left mirrored
 ```
 
 ## 4. Flip the real robot
 
 **Before every session:**
 
-* The battery is charged (≥ 12 V under load). Each volt changes the rotation by about 24°.
+* The battery is charged (≥ 12 V under load). Each volt changes the rotation by about 15-25°, depending on the table.
 * The floor is firm and not slippery: push the standing robot backwards by hand, and if the paws slide, use a rubber mat. Keep 1 m clear all round, with a cushion behind the robot the first time you try a new table. Never flip near a table edge.
 * The robot is in its normal stand, with the **Strong** servo gains for the flip.
 
 **Get the table into the firmware:**
 
 ```bash
-python scripts/export_c.py k7_405_l2          # -> firmware/presets/k7_405_l2.h
+python scripts/export_c.py backflip2 sideflip   # -> firmware/presets/backflip2.h, sideflip.h
 ```
 
 `firmware/backflip_player.c` is a ~75-line player with no dependencies. Wire `bf_start()` to a button and `bf_tick()` to your 5 ms servo loop (see [`firmware/README.md`](firmware/README.md)). `bf_start()` refuses to play (`BF_ERR_RAIL`) if any joint would pass its end stop from the robot's current stand.
 
-> If your firmware already stores flips as a reference row plus delta rows (MangDang's ESP32 firmware does: `REF`, `DELTA`, `MOVE`, `DELAY`, `BLEND`), the JSON maps over directly: `frames[1:]` are the `DELTA` rows (with a leading 0 for servo index 0), `move_ms` is `MOVE`, `hold_ms` is `DELAY`, and `blend_pct` is `BLEND`. The presets already include the front-knee cap and a +6 ms landing shift on frame 5. MangDang's one-button flip firmware adds that +6 ms at run time to tables whose names start with "Backflip K7 405", so **give a table with extra frames a different name**, or the shift will be added again, on the wrong frame.
+> If your firmware already stores flips as a reference row plus delta rows (MangDang's ESP32 firmware does: `REF`, `DELTA`, `MOVE`, `DELAY`, `BLEND`), the JSON maps over directly: `frames[1:]` are the `DELTA` rows (with a leading 0 for servo index 0), `move_ms` is `MOVE`, `hold_ms` is `DELAY`, and `blend_pct` is `BLEND`. The K7 presets already include the front-knee cap and a +6 ms landing shift on frame 5. MangDang's one-button flip firmware adds that +6 ms at run time to tables whose names start with "Backflip K7 405", so **give a table with extra frames a different name**, or the shift will be added again, on the wrong frame.
 
 **Record and compare.** Log the robot's telemetry at 200 Hz (format: [`data/recordings/README.md`](data/recordings/README.md)), then:
 
 ```bash
-python scripts/analyze_recording.py my_flip.csv --sim k7_405_l2 --plot check.png
+python scripts/analyze_recording.py my_flip.csv --sim backflip2 --volts 13.8 --plot check.png
 ```
 
 This measures the real flip the same way the sim does (turned at touchdown, rock-back, impacts, upright) and plots sim against real. Video helps too: [docs/07](docs/07-sim-to-real-landing.md#make-the-same-comparison-for-your-own-video) shows how to put your video next to the sim.
@@ -129,7 +136,8 @@ edit the table  ->  simulate --robust  ->  watch the video  ->  export  ->  flip
 | what you see | most likely cause | what to change |
 |---|---|---|
 | Lands on its back or rear first, turns < ~240° | not enough spin | **Charge the battery first**: about 24° per volt, by far the biggest knob. Check the Strong gains and that the paws don't slip. Pose tweaks by hand only move it a few degrees (see the table below). For a real change, re-optimize at your voltage (`optimize.py --volts`). |
-| Lands, then sits back 30-50° nose-up | too much spin left at landing (strong battery) | Use **K7 405 L2**, or re-tune only the landing (frames 5-7) with `--objective landing`, see below and [docs/07](docs/07-sim-to-real-landing.md) |
+| Lands, then sits back 30-50° nose-up | too much spin left at landing (strong battery) | Re-tune only the landing (frames 5-7) with `--objective landing`. See below and [docs/07](docs/07-sim-to-real-landing.md), which is how K7 405 L2 was made |
+| Side flip comes down nose-first, on the display | the front and rear pushes are out of balance | A weaker rear push gives less nose-down. Change the rear legs in the push frames a little at a time ([docs/08](docs/08-making-flips.md)). |
 | Front paws miss, it lands on its chest | reach (frame 5) too late or too short | the timing of frames 4-5 and the front-thigh reach in frame 5 |
 | Comes down twisted (rolled 20-80°) | left and right rear legs don't push identically | Calibrate first, so left and right are true mirror images. Only then give one side a head start (S7: rear-left thigh +60 ticks). |
 | Weak on grippy rubber shoes | the shoes stall the rear swing | a shoe table (`s3`) |
@@ -142,40 +150,41 @@ Edit the JSON, or do it in Python:
 ```python
 from backflip import Preset, ENSEMBLE, ENSEMBLE_FLOORS, simulate
 
-flip = Preset.load("k7_405_l2")
+flip = Preset.load("backflip2")
 mine = flip.copy("my flip")
 mine.frames[3][7]  -= 17          # frame 3, servo 8 (RR thigh): 5 deg more rear push
 mine.frames[3][10] += 17          # ... and its mirror (RL thigh)
 mine.hold_ms[2] += 5              # front push held 5 ms longer
 
 for p in (flip, mine):
-    ms = [simulate(p, sm.at(12.0), fl).metrics for sm, fl in zip(ENSEMBLE, ENSEMBLE_FLOORS)]
+    ms = [simulate(p, sm.at(13.8), fl).metrics for sm, fl in zip(ENSEMBLE, ENSEMBLE_FLOORS)]
     print(p.name, [round(m["rot_td"]) for m in ms], sum(m["upright"] for m in ms), "/ 6 upright")
 mine.save("presets/my_flip.json")
 ```
 
-Change one thing at a time, keep left and right mirrored (`backflip.keyframes.mirror_check(p)` should be 0), and test at the voltage you will demo on (`.at(volts)`).
+Change one thing at a time, keep left and right mirrored (`backflip.keyframes.mirror_check(p)` should be 0), and test at the sim voltage that matches your robot (`.at(13.8)` for a robot at about 12.2 V).
 
-How much small edits actually do (K7 405 L2, 6 fitted models, 12 V):
+How much small edits actually do (Backflip 2, 6 fitted models, sim 13.8 V):
 
-| change | turned at touchdown (mean) | paws first | note |
-|---|---|---|---|
-| none | 251.5° | 6 / 6 | |
-| frame 3: rear thighs 5° further (−17 ticks) | 252.2° | 6 / 6 | the servos are already at full speed, so a bigger pose adds almost no spin |
-| frame 3: rear thighs 5° less | 251.0° | 4 / 6 | |
-| frame 2 (front push) held 10 ms longer | 247.9° | 6 / 6 | rocks back up to 11° |
-| frame 2 held 10 ms shorter | 253.7° | 2 / 6 | more spin, but the paws stop landing first |
-| battery +1 V | about +24° | | [docs/05](docs/05-real-robot.md#battery-voltage-is-the-biggest-knob) |
+| change | turned at touchdown (mean) | paws first | upright | note |
+|---|---|---|---|---|
+| none | 258.0° | 5 / 6 | 6 / 6 | |
+| frame 3: rear thighs 5° further (−17 ticks) | 260.4° | 5 / 6 | 6 / 6 | the servos are already near full speed, so a bigger pose adds little spin |
+| frame 3: rear thighs 5° less | 253.7° | 5 / 6 | 5 / 6 | |
+| frame 2 (front push) held 10 ms longer | 249.9° | 5 / 6 | 6 / 6 | |
+| frame 2 held 10 ms shorter | 255.3° | 5 / 6 | 4 / 6 | more spin, but fewer landings |
+| battery −1 V (sim 12.8 V) | 240.5° | 6 / 6 | 4 / 6 | under-rotates and falls back |
+| battery +1 V (sim 14.8 V) | 271.6° | 3 / 6 | 6 / 6 | rocks back up to 27° |
 
-So poses are not the lever for more spin; voltage is. Timing trades rotation against the landing, which is a trade the optimizer handles better than hand edits. Hand edits are best for shaping a move (a different reach, a deeper sink, a pre-movement).
+So poses are not the lever for more spin; voltage is (about 15° per volt here, 24° on the K7 tables in [docs/05](docs/05-real-robot.md#battery-voltage-is-the-biggest-knob)). Timing trades rotation against the landing, which is a trade the optimizer handles better than hand edits. Hand edits are best for shaping a move (a different reach, a deeper sink, a pre-movement).
 
 ### With the optimizer (CMA-ES)
 
 ```bash
 # the whole flip: poses and timing in a small box around the table, 10 robot models
-python scripts/optimize.py k7_405_l2 --gens 30 --out presets/my_flip_opt.json
+python scripts/optimize.py backflip2 --volts 13.8 --gens 30 --out presets/my_flip_opt.json
 
-# the landing only (the push stays exactly as it is), across battery voltages - how L2 was made
+# the landing only (the push stays exactly as it is), across battery voltages - how K7 405 L2 was made
 python scripts/optimize.py k7_405 --objective landing --frames 5 6 7 --timing-frames 4 5 6 7 \
        --volts 12 12.5 13 13.5 --range 60 --rear-range 80 --gens 40 --out presets/my_landing.json
 ```
@@ -198,32 +207,32 @@ Insert the frames after frame 0 (the stand) and before the crouch. The player an
 ```python
 from backflip import Preset, pose, STAND
 
-flip = Preset.load("k7_405_l2")
+flip = Preset.load("backflip2")
 bow = pose(front_thigh=-30, front_knee=-70)                      # front legs fold: nose down
-mine = flip.insert(1, [bow, STAND], move_ms=[400, 300], hold_ms=[400, 300], name="L2 + bow")
+mine = flip.insert(1, [bow, STAND], move_ms=[400, 300], hold_ms=[400, 300], name="Backflip 2 + bow")
 print(mine.table())
-mine.save("presets/l2_bow.json")
+mine.save("presets/backflip2_bow.json")
 ```
 
 `examples/premove.py` does exactly this, checks it in the sim, and saves it:
 
 ```bash
-python examples/premove.py presets/l2_bow.json
-python scripts/simulate.py presets/l2_bow.json --robust
-python scripts/export_c.py presets/l2_bow.json
+python examples/premove.py presets/backflip2_bow.json
+python scripts/simulate.py presets/backflip2_bow.json --volts 13.8 --robust
+python scripts/export_c.py presets/backflip2_bow.json
 ```
 
-**The one rule: keep the crouch's own 600 ms move + 300 ms hold after your pre-movement.** That pause lets the body come to rest, so the push always starts the same way. In the sim (6 fitted models, 12.5 V):
+**The one rule: keep the crouch's own 600 ms move + 300 ms hold after your pre-movement.** That pause lets the body come to rest, so the push always starts the same way. In the sim (6 fitted models):
 
 | before the flip | turned at touchdown | upright | paws first |
 |---|---|---|---|
-| nothing (K7 405 L2) | 253-278° | 6 / 6 | 6 / 6 |
-| a bow, back to the stand, then the normal crouch | 253-278° | 6 / 6 | 6 / 6 |
-| sit down for 1 s, stand, then the normal crouch | 243-278° | 12 / 12 (12 & 12.5 V) | 12 / 12 |
-| a fast double pump, then the normal crouch | 241-278° | 12 / 12 (12 & 12.5 V) | 12 / 12 |
-| **a fast pump straight into a rushed crouch (150 + 30 ms)** | **0-254°** | **2 / 6** | **1 / 6** |
+| nothing (Backflip 2, 13.8 V) | 245-275° | 6 / 6 | 5 / 6 |
+| a bow, back to the stand, then the normal crouch (Backflip 2) | 245-275° | 6 / 6 | 5 / 6 |
+| a fast double pump, then the normal crouch (Backflip 2) | 245-275° | 6 / 6 | 4 / 6 |
+| a fast pump straight into a rushed crouch, 150 + 30 ms (Backflip 2) | 239-272° | 6 / 6 | 5 / 6 |
+| **the same rushed crouch on K7 405 L2 (12.5 V)** | **0-254°** | **2 / 6** | **1 / 6** |
 
-Pre-movements are harmless as long as the robot gets its settle time. Rushing into the push is what breaks the flip.
+Pre-movements are harmless as long as the robot gets its settle time. Backflip 2 happens to survive a rushed crouch in the sim, but K7 405 L2 does not, so keep the pause anyway.
 
 Also:
 
@@ -250,9 +259,9 @@ Sometimes the pre-movement is a **separate** move, for example a "get ready" but
 ```python
 from backflip import Preset
 
-flip = Preset.load("k7_405_l2")
+flip = Preset.load("backflip2")
 crouch_abs = [s + d for s, d in zip(flip.stand_ticks, flip.frames[1])]   # the pose the robot will be in
-from_crouch = flip.rebase(crouch_abs, name="L2 from the crouch")
+from_crouch = flip.rebase(crouch_abs, name="Backflip 2 from the crouch")
 # same absolute poses: frame 1 (the crouch) is now all zeros, frame 0 ramps back to the old stand
 ```
 
@@ -267,12 +276,13 @@ The same table format, player and simulator work for any keyframe move: a jump, 
 | problem | fix |
 |---|---|
 | `mujoco` errors when rendering, on Linux without a screen | `export MUJOCO_GL=egl` |
+| Backflip 2 under-rotates in the sim at the default 12 V | Expected. Use `--volts 13.8`, which matches a real robot at about 12.2 V ([section 2](#2-five-minutes-in-the-simulator)). |
 | The sim says great, the robot under-rotates | Check the battery under load and the Strong gains. Then record and re-fit the servo model to your robot. |
 | Every flip is ~20° short or long compared with the sim | The servo model doesn't match your servos. Fit it (`scripts/fit_servo_model.py`) to 3-10 of your recordings. |
 | `BF_ERR_RAIL` on the robot | See "Refuses" in [section 5](#what-to-change-for-what-you-see). Check your own tables with `rail_check` against your stand. |
 | The robot was crouched when the flip started and it went badly | It anchored to the crouch. Start from the stand, or use [method C](#c-the-flip-starts-from-another-pose-a-different-reference). |
 | You changed a table and the C header didn't change | Run `python scripts/export_c.py <table>` again and rebuild the firmware. |
 
-**Read next:** [docs/01](docs/01-how-a-backflip-works.md) covers the physics, [docs/02](docs/02-keyframe-flip.md) the table and the player, [docs/03](docs/03-simulation.md) the simulator and servo fit, [docs/04](docs/04-trajectory-optimization.md) the optimizer, [docs/05](docs/05-real-robot.md) lessons from 36 real flips, [docs/06](docs/06-port-to-your-robot.md) porting to another robot, and [docs/07](docs/07-sim-to-real-landing.md) how the landing was fixed.
+**Read next:** [docs/08](docs/08-making-flips.md) shows how Backflip 2 and the side flip were made, start to finish. [docs/01](docs/01-how-a-backflip-works.md) covers the physics, [docs/02](docs/02-keyframe-flip.md) the table and the player, [docs/03](docs/03-simulation.md) the simulator and servo fit, [docs/04](docs/04-trajectory-optimization.md) the optimizer, [docs/05](docs/05-real-robot.md) lessons from 36 real flips, [docs/06](docs/06-port-to-your-robot.md) porting to another robot, and [docs/07](docs/07-sim-to-real-landing.md) how the landing was fixed.
 
 Found something? Open an issue with the **Flip report** template, and attach your recording if you have one ([CONTRIBUTING.md](CONTRIBUTING.md)).
