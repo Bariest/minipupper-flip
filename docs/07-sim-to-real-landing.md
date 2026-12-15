@@ -98,3 +98,24 @@ render.sim_vs_real_video("media/flip_115_no_screen.mp4", 2.62, sims, ["sim: K7 4
 ```
 
 The offset (2.62 s) is the video time of the flip's t = 0. Find it from one clear moment: the frame where the front paws touch, minus the touchdown time the IMU measured (`recording.load(...).metrics["t_td"]`).
+
+## The screen: L3 (2026-11-16)
+
+With the display fitted, the real robot's screen touched the floor before the paws. The simulator could not see that: the display was only a visual part, so it passed through the floor. It is now also a collision box (`display_col` in `model/minipupper4.xml`), switched on with `Robot(screen_contact=True)`. It is off by default, so every number above is unchanged.
+
+With the screen solid, **K7 405 g and L2 hit the screen first on 30 / 30 simulated flips**. When the nose points at the floor, the screen sticks out about 9 mm past the front paws. And L2's catch frame starts swinging the front legs back before they touch.
+
+`presets/k7_405_l3.json` (**Backflip K7 405 L3**) keeps the push (frames 0-3) and re-tunes frames 4-7 with a new objective, `backflip.sim.screen_score`: the landing score, minus 60 if the screen touches the floor, minus 2 per mm under 12 mm of screen clearance when the paws arrive. The front legs reach further forward (thigh -147 deg, knee -142 deg) and hold there for 161 ms, until the paws are down:
+
+| 6 models x 12-13 V, screen solid | paws first | screen touches | upright | screen clearance |
+|---|---|---|---|---|
+| K7 405 g | 0 / 18 | 18 / 18 | 17 / 18 | -5 mm (hit) |
+| L2 | 0 / 18 | 18 / 18 | 18 / 18 | -6 mm (hit) |
+| **L3** | **18 / 18** | **1 / 18** | **18 / 18** | **25 mm** |
+
+The paws reach the floor earlier (about 220 deg instead of 260), so L3 balances on its front legs for a moment before the rear comes down. At 11.5 V it is upright 4 / 6. On the `table` floor (grip 0.6) the sim says the forward paws slip, so use it on carpet or a mat. Not yet tried on the robot.
+
+```
+python scripts/optimize.py k7_405_l2 --objective screen --frames 4 5 6 7 --volts 11.5 12 12.5 13 13.5 --range 250 --rear-range 80
+```
+(the run that made L3 started from L2 with the frame-5 reach moved to thigh -108 / knee -126 and held 70 ms, then a second pass with `--range 60 --rear-range 60 --sigma 0.12`.)

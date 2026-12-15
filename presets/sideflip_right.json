@@ -1,0 +1,19 @@
+{
+ "name": "Side flip right",
+ "description": "The side flip (sideflip.json) mirrored left <-> right, so the robot rolls over its RIGHT side: each right leg takes its left partner's values and vice versa, all three joints negated (the left servos are mounted mirrored). Same timing. minipupperesp BF_T99.",
+ "units": "frames: ticks relative to the stand, servos 1..12 (FR hip/thigh/knee, FL, RR, RL); 1 tick = 0.3027 deg; times in ms",
+ "stand_ticks": [511, 511, 511, 511, 511, 511, 511, 511, 511, 511, 511, 511],
+ "frames": [
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [17, 83, -32, -28, -83, 32, -17, 83, -32, 28, -83, 32],
+    [57, 42, -15, -8, 31, -98, -57, 42, -15, 8, 31, -98],
+    [-81, -105, 92, 0, -117, 39, 81, -105, 92, 0, -117, 39],
+    [0, 178, -28, 0, -178, 27, 0, 178, -28, 0, -178, 27],
+    [-71, 69, -27, 71, -69, 27, 71, 69, -27, -71, -69, 27],
+    [-35, 37, -12, 61, -8, -6, 35, 37, -12, -61, -8, -6],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+ ],
+ "move_ms": [1000, 500, 75, 43, 100, 24, 158, 600],
+ "hold_ms": [500, 300, 22, 136, 166, 170, 152, 300],
+ "blend_pct": [100, 100, 100, 100, 100, 100, 100, 100]
+}

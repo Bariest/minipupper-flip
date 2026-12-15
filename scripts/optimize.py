@@ -8,6 +8,9 @@
     python scripts/optimize.py k7_405 --objective landing --frames 5 6 7 --timing-frames 4 5 6 7 \
            --volts 12 12.5 13 13.5 --range 60 --rear-range 80 --name "Backflip K7 405 L2"
                                                               # the landing only, robust from a tired to a full battery
+    python scripts/optimize.py k7_405_l2 --objective screen --frames 4 5 6 7 --volts 11.5 12 12.5 13 13.5 \
+           --range 250 --rear-range 80 --name "Backflip K7 405 L3"
+                                                              # the landing again, and the display must stay off the floor
 
 Always try a new table on the real robot over something soft first: the sim is good at telling which of two
 tables turns further, less good at the exact angle (see docs/03-simulation.md).
@@ -34,9 +37,10 @@ def main():
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--volts", type=float, nargs="+", default=[12.0],
                     help="battery voltage(s); with --objective landing every fitted model is flown at each")
-    ap.add_argument("--objective", choices=["flip", "landing"], default="flip",
+    ap.add_argument("--objective", choices=["flip", "landing", "screen"], default="flip",
                     help="flip: turn far, paws first, upright (10 robot models); landing: rock back little after "
-                         "the paws touch, soft rear impact, upright (6 fitted models x each --volts)")
+                         "the paws touch, soft rear impact, upright (6 fitted models x each --volts); screen: landing "
+                         "+ the display (a solid box) must never touch the floor and the paws must arrive first")
     ap.add_argument("--range", type=int, default=40, help="front-leg pose box, +- ticks")
     ap.add_argument("--rear-range", type=int, default=60, help="rear-leg pose box, +- ticks")
     ap.add_argument("--no-timing", action="store_true")
@@ -47,7 +51,7 @@ def main():
     a = ap.parse_args()
     base = Preset.load(a.table)
     sp = Space(base, a.range, a.rear_range, timing=not a.no_timing, frames=a.frames, timing_frames=a.timing_frames)
-    robots = landing_set(a.volts) if a.objective == "landing" else robust_set(FITTED, a.volts[0])
+    robots = landing_set(a.volts) if a.objective in ("landing", "screen") else robust_set(FITTED, a.volts[0])
     best, J, hist = run_cmaes(sp, robots, gens=a.gens, pop=a.pop, sigma=a.sigma, seed=a.seed, jobs=a.jobs,
                               kind=a.objective)
     best.name = a.name or f"{base.name} (CMA-ES)"

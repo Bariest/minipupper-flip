@@ -57,7 +57,8 @@ The push is limited by servo speed, which scales with voltage. The current limit
 ### Floors and shoes change the flip
 
 * **Rubber shoes** grip better, which helps the landing but can stall the push. They need their own table (S3).
-* **Artificial grass** is soft: the paws sink in and the push is absorbed. S3 lost no rotation (235° vs 237°) but fell all three times, because the landing has nothing firm to vault over. In the sim, K7 405 g doesn't take off at all on grass. Flip on a firm floor.
+* **Grass mat.** S3 fell 3 / 3 on a grass mat (flips 112-114, after a re-calibration). K7 405 g (flips 115-116) and L2 (filmed) then landed 4 / 4 on a grass mat. So the mat is not the problem: S3's gentler push (237° at touchdown against K7 405 g's 286°) leaves less spin for the landing.
+* **Table top.** K7 405 g lands on a table. In the sim K7 405 g lands on a hard table down to a grip of about 0.6. L2 lands there too on a full battery (12.5 V or more), but on a tired one it wants a grippier top (0.7). Below a grip of about 0.5 the paws slip in the push. Before flipping on a new surface, push the standing robot backwards by hand: if the paws slide easily, put a rubber mat down. Keep at least 50 cm clear behind the robot and 30 cm to the sides, because it lands up to ~25 cm back and can twist.
 * **A table top** worked well with K7 405 g. Keep the robot well away from the edge: a flip travels a few cm backwards and can twist sideways.
 
 ### Twist

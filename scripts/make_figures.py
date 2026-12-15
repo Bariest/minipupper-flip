@@ -92,7 +92,7 @@ def fig_real():
 
 
 def fig_floors():
-    res = {nm: simulate(K7, FITTED, FLOORS[nm], RB) for nm in ("carpet", "grippy", "slippery", "grass")}
+    res = {nm: simulate(K7, FITTED, FLOORS[nm], RB) for nm in ("carpet", "table", "slippery", "soft")}
     plots.floors(res, FIG / "floors.png")
 
 

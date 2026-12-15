@@ -45,7 +45,7 @@ The best model: strength 0.9 (0.72 N m stall at 12 V), damping ×1.0, `kp` ×2, 
 
 * **Comparisons are reliable, absolute angles less so.** The sim puts K7 405 g's touchdown at 252°, while the real flips measured 262-280°. For O1 it is within 2°. Use the sim to tell which of two tables turns further, and expect the real robot to land within ±20° of the sim.
 * **Only indoor flips at ~12 V without shoes are fitted.** The floor grip (0.7) is one number that also absorbs the paws' rubber.
-* **Floors are what-ifs.** The grass model (soft, damped contact) reproduces the three failed grass flips, but nothing else was fitted on it. In the sim, K7 405 g slips and never turns over on a slippery floor (grip 0.4) or on grass. S3, with its gentler rear push, still takes off.
+* **Floors other than the carpet are what-ifs.** On a hard table top (`--floor table`, grip 0.6) K7 405 g lands in the sim. L2 needs a little more: a full battery (12.5 V or more) or a grippier top (0.7). Below a grip of about 0.5 the paws slip in the push, and on a polished floor (grip 0.4) they never turn over. The `soft` floor (soft, damped contact) was built to explain three failed S3 flips on a grass mat. K7 405 g and L2 later landed 4 / 4 on a grass mat, though, so it is not a model of that mat, only of very soft ground.
 
 ![four floors](figures/floors.png)
 

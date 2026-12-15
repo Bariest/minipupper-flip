@@ -101,8 +101,11 @@ FLOORS = {
     "carpet": Floor(0.7, 0.01, 1.0),        # fitted on the indoor flips (system identification) - the default
     "grippy": Floor(1.0, 0.01, 1.0),        # rubber shoes / high-grip mat (one of the fitted models used 1.0)
     "slippery": Floor(0.4, 0.01, 1.0),      # what-if: bare paws on a polished floor (not fitted)
-    "grass": Floor(1.0, 0.06, 2.5),         # artificial grass: soft and damped; reproduces S3's three failed
-                                            # grass flips (flips 112-114), not fitted on anything else
+    "table": Floor(0.6, 0.005, 1.0),        # hard table top: an estimate. K7 405 g lands on a real table, so in the
+                                            # sim its grip must be at least ~0.6 (at 0.5 it slips in the push)
+    "soft": Floor(1.0, 0.06, 2.5),          # what-if: very soft, damped ground. Built to explain S3's three failed
+                                            # flips on a grass mat (112-114), but K7 405 g and L2 later landed 4/4 on
+                                            # a grass mat - so it is NOT a model of that mat
 }
 
 
@@ -152,8 +155,12 @@ ENSEMBLE_FLOORS = [Floor(0.7), Floor(0.7), Floor(1.0), Floor(1.0), Floor(1.0), F
 @dataclass
 class Robot:
     """One MuJoCo model + data, re-tuned in place for a ServoModel and a Floor.
-    display=False: the robot without its 10 g display (screen) at the front."""
+    display=False: the robot without its 10 g display (screen) at the front.
+    screen_contact=True: the display is also a solid box that can hit the floor (with display=True). Off by default,
+    so the numbers published before 2026-11-16 stay reproducible; the 'screen' objective and the screen metrics
+    turn it on."""
     display: bool = True
+    screen_contact: bool = False
     m: mujoco.MjModel = field(init=False)
     d: mujoco.MjData = field(init=False)
 
@@ -168,6 +175,10 @@ class Robot:
         self.root_v = m.joint("root").dofadr[0]
         self.floor_geoms = {i for i in range(m.ngeom) if m.geom_bodyid[i] == 0}
         self.foot_geoms = {i for i in range(m.ngeom) if "foot" in (m.geom(i).name or "")}
+        self.screen_geom = m.geom("display_col").id
+        if not (self.display and self.screen_contact):
+            m.geom_contype[self.screen_geom] = 0
+            m.geom_conaffinity[self.screen_geom] = 0
         self._nom = dict(gain=m.actuator_gainprm[:, 0].copy(), bias=m.actuator_biasprm[:, :3].copy(),
                          frc=m.actuator_forcerange.copy(), fric=m.geom_friction.copy(), mass=m.body_mass.copy(),
                          inertia=m.body_inertia.copy(), dof_damp=m.dof_damping.copy(),
@@ -238,3 +249,18 @@ class Robot:
             elif g1 in self.floor_geoms or g2 in self.floor_geoms:
                 body = True
         return feet, body
+
+    def screen_touch(self) -> bool:
+        """is the display touching the floor now (only with screen_contact=True)"""
+        g = self.screen_geom
+        for c in self.d.contact[: self.d.ncon]:
+            if (c.geom1 == g and c.geom2 in self.floor_geoms) or (c.geom2 == g and c.geom1 in self.floor_geoms):
+                return True
+        return False
+
+    def screen_low(self) -> float:
+        """height of the display's lowest corner above the floor now, m"""
+        m, d, g = self.m, self.d, self.screen_geom
+        c = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]) * m.geom_size[g]
+        R = d.geom_xmat[g].reshape(3, 3)
+        return float((c @ R.T + d.geom_xpos[g])[:, 2].min())

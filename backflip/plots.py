@@ -296,14 +296,15 @@ def floors(results: Dict[str, object], path, t0=2.3, t1=3.3):
             y -= 16
         ends.append(y)
         txt = (f"{name}: {m['rot_td']:.0f} deg at touchdown, {'upright' if m['upright'] else 'FELL'}"
-               if m["first_touch"] != "none" else f"{name}: the paws slip, it never turns over")
+               if m["first_touch"] != "none" else
+               f"{name}: " + ("the paws sink in, it never turns over" if name == "soft" else "the paws slip, it never turns over"))
         ax.annotate(txt, (r.t[k][-1] * 1000, y), xytext=(6, 0), textcoords="offset points", color=INK2,
                     fontsize=9, va="center")
     ax.set_xlim(t0 * 1000, t1 * 1000 + 560)
     ax.set_yticks([0, 90, 180, 270, 360])
     ax.set_xlabel("ms since the flip started")
     ax.set_ylabel("body turned, deg")
-    ax.set_title("K7 405 g on four floors - a what-if: only the carpet is fitted to real flips")
+    ax.set_title("K7 405 g on four floors (sim) - only the carpet is fitted to real flips, the rest are what-ifs")
     fig.tight_layout()
     return _save(fig, path)
 

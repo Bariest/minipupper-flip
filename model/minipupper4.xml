@@ -117,6 +117,10 @@
       <geom class="visual" mesh="base_screen" material="screen" group="2"/>
       <geom class="visual" mesh="base_screen_face" material="face" group="2"/>
       <geom class="collision" type="box" size="0.072 0.040 0.0135"/>
+      <!-- the display (screen) as a box: x 63.5..89.7, y -26.6..28.1, z -9.7..25.8 mm, from the display meshes.
+           It only collides with Robot(screen_contact=True): every number fitted and published before 2026-11-16
+           was simulated without it. -->
+      <geom class="collision" name="display_col" type="box" size="0.0131 0.02735 0.01775" pos="0.0766 0.00075 0.00805"/>
       <site name="imu" pos="0 0 0" size="0.004"/>
       <body name="FR_hip" pos="0.048538 -0.0315 -0.000640071" quat="0.5 0.5 -0.5 -0.5">
         <inertial pos="-0.00305744 0.000222215 -0.000996473" mass="0.0655" fullinertia="1.4178e-05 8.15497e-06 9.03042e-06 -3.31606e-08 -2.61723e-08 -1.10694e-07"/>

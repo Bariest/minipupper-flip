@@ -1,4 +1,4 @@
-# Mini Pupper 4 backflip: sim to real
+# Mini Pupper 4 flips: sim to real
 
 [![tests](https://github.com/Bariest/minipupper-backflip/actions/workflows/tests.yml/badge.svg)](https://github.com/Bariest/minipupper-backflip/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -6,82 +6,94 @@
 ![MuJoCo](https://img.shields.io/badge/sim-MuJoCo-orange.svg)
 ![Mini Pupper 4](https://img.shields.io/badge/robot-Mini%20Pupper%204-yellow.svg)
 
-**A backflip for a 405 g quadruped with stock hobby servos, designed in simulation and landed on the real robot.** This repo covers the physics, a MuJoCo simulator fitted to real flips, CMA-ES trajectory optimization, analysis tools for the robot's telemetry, and a 75-line firmware player. It also contains everything learned from 36 recorded flips.
+**A backflip and a side flip for a 405 g quadruped with stock hobby servos, and how to make flip movements like them.** Each flip is a short keyframe table played open-loop by the firmware. The tables are made and checked in a MuJoCo simulator fitted to recordings of the real robot, then tested on the robot with 200 Hz recordings that go back into the simulator.
 
 <p align="center">
-  <img src="docs/figures/hero_l2.gif" width="820" alt="K7 405 L2 on the real robot, without and with the display, next to the simulation, 3x slower"><br>
-  <sub><b>Backflip K7 405 L2</b> on the real robot (left), without the display (top) and with it (bottom), next to the simulator playing the same table (right). Played 3× slower and synced at the moment the front paws touch.</sub>
+  <img src="docs/figures/backflip_sim2real.gif" width="820" alt="Backflip 2: the real robot next to the simulator"><br>
+  <sub><b>Backflip</b> (<code>backflip2</code>): the real robot (left) and the simulator playing the same table (right), real speed, synced at take-off.</sub>
+</p>
+<p align="center">
+  <img src="docs/figures/sideflip_sim2real.gif" width="820" alt="Side flip: the real robot next to the simulator"><br>
+  <sub><b>Side flip</b> (<code>sideflip_right</code>): the real robot (left) and the simulator (right), real speed, synced at take-off.</sub>
 </p>
 
-| | |
-|---|---|
-| robot | Mini Pupper 4: 405 g with battery (395 g without the display), 12 stock servos, 3S pack |
-| controller | open-loop keyframes: 9 poses, 650 ms from the first push to the end of the landing |
-| current flip | **K7 405 L2**: lands front paws first, settles level (no sit-back), with or without the display |
-| sim accuracy | servo tracks within 6° RMS, body rotation within 9° RMS of real flips |
-| robustness (sim) | upright on 30 / 30 robot models (6 fitted servo models × 11.5-13.5 V) |
+| | Backflip | Side flip |
+|---|---|---|
+| table | [`backflip2`](presets/backflip2.json) · 9 frames | [`sideflip`](presets/sideflip.json), [`sideflip_right`](presets/sideflip_right.json) · 8 frames |
+| made by | hand, by a Mini Pupper maker; checked in the sim | CMA-ES search in the sim; tuned on the robot |
+| real robot | lands paws first (Strong servo gains, 12 V) | lands, left or right ([details](docs/08-making-flips.md#side-flip)) |
+| sim, 10 robot models | upright 9 / 10 | upright 10 / 10 |
+
+## How to make a flip
+
+```mermaid
+flowchart LR
+    A["1. A first table<br/>hand-made, or a shape<br/>searched in the sim"] --> B["2. A simulator fitted<br/>to recordings of<br/>the real robot"]
+    B --> C["3. Optimize in the sim<br/>on many robot models<br/>at once"]
+    C --> D["4. Play it on the robot,<br/>record IMU + servos<br/>at 200 Hz"]
+    D -- "real matches sim" --> E["5. Firmware table"]
+    D -- "they disagree" --> F["Refit the sim, or tune<br/>on the robot: one<br/>change per try"]
+    F --> C
+```
+
+1. **A first table.** 7-9 poses with move and hold times. Pose the robot by hand (the backflip), or describe the shape and let the simulator search it (the side flip: which legs push, in which order, which fold).
+2. **A simulator fitted to the robot.** The servo model is fitted to real recordings, and several equally good fits are kept as an ensemble ([docs/03](docs/03-simulation.md)).
+3. **Optimize on all the models at once.** CMA-ES scores every candidate on the whole ensemble, at several battery voltages and floors, so the table has to work on all of them ([docs/04](docs/04-trajectory-optimization.md)).
+4. **Test on the robot with a recording.** The IMU and all 12 servos are logged at 200 Hz and measured the same way as the sim.
+5. **Close the loop.** When the robot and the sim agree, export the table to the firmware. When they disagree, refit the sim, or tune the last step on the robot, one change per try.
+
+**Fitted, not hard-coded.** The simulator is never set up once and trusted. It is fitted to recordings of the real robot and fitted again whenever the robot disagrees, the optimizer works on an *ensemble* of fitted robots rather than one, and the robot has the last word. The side flip shows why: the sim missed a nose-down twist, and the fix (the rear legs pushing less, [`sideflip_r9`](presets/sideflip_r9.json)) was found on the robot from its recordings. The sim's battery voltage is a correction knob too: the real robot at 12.3 V spins like the sim at about 13-14.5 V, which is why the sim results above are at 13.8 V.
+
+The whole story of both flips, the side flip's search and real-robot tuning, and what does not work on this robot (a front flip, a spin jump) is in **[docs/08: How to make a flip](docs/08-making-flips.md)**.
 
 ## Quick start
 
+**New here?** [GUIDE.md](GUIDE.md) walks through using it, tuning a flip, and building your own moves.
+
 ```bash
-git clone <this repo> && cd minipupper-backflip
+git clone https://github.com/Bariest/minipupper-backflip && cd minipupper-backflip
 pip install -r requirements.txt
 
-python scripts/simulate.py k7_405_l2 --robust          # the current flip on all 10 robot models
-python scripts/simulate.py k7_405_l2 --video l2.mp4    # slow-motion video (needs ffmpeg)
-python examples/quickstart.py                          # simulate, compare with a real flip, edit a frame
-python scripts/analyze_recording.py --all              # measure the 36 recorded flips
-python scripts/optimize.py k7_405                      # CMA-ES, ~10 min on 2 cores
-python scripts/export_c.py                             # tables -> firmware/presets/*.h
-python -m pytest                                       # tests, including C player == Python player
+python scripts/simulate.py backflip2 --volts 13.8 --robust                 # the backflip on 10 robot models
+python scripts/simulate.py sideflip sideflip_right --volts 13.8 --robust   # both side flips (reports the roll)
+python scripts/simulate.py backflip2 --volts 13.8 --video backflip.mp4     # slow-motion video (needs ffmpeg)
+python scripts/optimize.py k7_405                                          # CMA-ES, ~10 min on 2 cores
+python scripts/analyze_recording.py --all                                  # measure the recorded flips
+python scripts/export_c.py                                                 # tables -> firmware/presets/*.h
+python -m pytest                                                           # tests, incl. C player == Python player
 ```
 
 Rendering needs an OpenGL context. On a headless Linux machine, set `MUJOCO_GL=egl`.
 
-## How it works
+## The details
 
-**1. The physics.** All of the spin is loaded in during the ~200 ms push. In the air, the rotation is spin rate × flight time (≈ 1000 °/s × 0.2 s). The flip touches down on the front paws at 250-290° and rolls over them for the rest. The push is limited by servo *speed*, not current, so battery voltage is the biggest knob: about 24° per volt. → [docs/01](docs/01-how-a-backflip-works.md)
+| doc | what's in it |
+|---|---|
+| [01 How a backflip works](docs/01-how-a-backflip-works.md) | the physics: all the spin comes from a ~200 ms push; rotation = spin rate × time in the air |
+| [02 The keyframe flip](docs/02-keyframe-flip.md) | the table format and the 75-line firmware player |
+| [03 Simulation](docs/03-simulation.md) | the MuJoCo model and the servo model fitted to real flips |
+| [04 Trajectory optimization](docs/04-trajectory-optimization.md) | CMA-ES over many robot models |
+| [05 The real robot](docs/05-real-robot.md) | lessons from 36 recorded flips: shoes, floors, twist, calibration, battery |
+| [06 Your robot](docs/06-port-to-your-robot.md) | the same method for another quadruped |
+| [07 Sim to real: the landing](docs/07-sim-to-real-landing.md) | how a real-robot problem was reproduced and fixed in the sim |
+| [08 How to make a flip](docs/08-making-flips.md) | the backflip and the side flip, start to finish |
 
-![servo limits](docs/figures/servo_limits.png)
-
-**2. Keyframes.** Nine poses: crouch, front push, rear push, tuck, reach, catch, sink, stand. A small player ramps the servos between them in straight lines. It anchors to whatever pose the robot is standing in, and it refuses to play if any joint would pass its end stop. → [docs/02](docs/02-keyframe-flip.md)
-
-![keyframes](docs/figures/keyframes.png)
-
-**3. A simulator fitted to the robot.** A MuJoCo model of the 405 g robot, including the knee's rod linkage. The servo model (stall torque, back-EMF, gains, 40 ms latency) is fitted to real flips by system identification. Several models fit about equally well, so six are kept as an ensemble. → [docs/03](docs/03-simulation.md)
-
-![sim vs real](docs/figures/sim_vs_real.png)
-
-**4. Trajectory optimization.** CMA-ES searches pose and timing variables in a small box around a working flip. It maximizes `0.6 × mean + 0.4 × worst` of the score over many robot models, so the result has to work on all of them. There are two objectives: the whole flip, and the landing only. → [docs/04](docs/04-trajectory-optimization.md)
-
-![optimizer](docs/figures/optimizer.png)
-
-**5. Sim to real: the landing.** Filmed flips of the earlier table landed and then sat back 40-47° nose-up. The fitted simulator reproduced that without any change to the model. The landing-only objective then re-tuned frames 5-7 and kept the push. The result, **K7 405 L2**, settles level on the real robot, as in the animation above. → [docs/07](docs/07-sim-to-real-landing.md)
-
-![landing](docs/figures/landing.png)
-
-**6. Lessons from 36 real flips.** Shoes, floors, twist, calibration and battery voltage. → [docs/05](docs/05-real-robot.md)
-
-![real flips](docs/figures/real_flips.png)
-
-**7. Your robot.** The same method, step by step, for another quadruped. → [docs/06](docs/06-port-to-your-robot.md)
-
-## How the flip evolved
+<details>
+<summary><b>Earlier backflips: the K7 family</b> (made with the same method before Backflip 2)</summary>
 
 Each table was made in the simulator, tried on the robot, recorded, and the recordings went back into the simulator.
 
 | table | robot | what changed | on the real robot |
 |---|---|---|---|
 | K7 | 360 g, no battery, ~14.5 V | soft catch: the front paws reach for the floor and the legs give | landed; the base of every later table (`k7_360`) |
-| **K7 405 g** | 405 g with battery, 12 V | re-timed for the battery's extra weight; front-knee fold capped to fit the servo range | 262-292° at touchdown, 5 / 5 upright, **but sat back 40-47° on strong flips** |
+| K7 405 g | 405 g with battery, 12 V | re-timed for the battery's extra weight; front-knee fold capped to fit the servo range | 262-292° at touchdown, 5 / 5 upright, but sat back 40-47° on strong flips |
 | O1 | | re-timed in the sim so the front paws touch first | 10 / 11 upright, vaults more |
 | S1-S7 | rubber shoes | smaller rear swing (grippy shoes stalled the spin), push timing, twist fixes | S3 best: 6 / 6 upright on carpet |
 | G1 | artificial grass | re-timed for a soft floor | not tried |
-| **K7 405 L2** | 405 g, with / without display | K7 405 g's push, landing re-tuned by CMA-ES on 30 robot models | **lands level, with and without the display** |
+| K7 405 L2 | 405 g, with / without display | K7 405 g's push, landing re-tuned by CMA-ES on 30 robot models | lands level, with and without the display |
+| K7 405 L3 | 405 g, with display | the screen made solid in the sim; front legs reach past the screen and hold | sim: paws first 30 / 30, screen 25 mm clear. Not tried yet ([docs/07](docs/07-sim-to-real-landing.md#the-screen-l3-2026-11-16)) |
 
-<details>
-<summary><b>Previous version: K7 405 g sitting back after the landing</b> (real flip 115 next to the sim, and the sim with L2's landing)</summary>
-<p align="center"><img src="docs/figures/sim2real.gif" width="820" alt="K7 405 g real vs sim, 3x slower"></p>
+<p align="center"><img src="docs/figures/hero_l2.gif" width="820" alt="K7 405 L2 on the real robot next to the simulation, 3x slower"></p>
 </details>
 
 ## Repository
@@ -103,8 +115,9 @@ model/               MuJoCo model (MJCF + meshes)
 data/recordings/     36 real flips, 200 Hz telemetry           -> data/recordings/README.md
 media/               videos of real flips, sim-next-to-real      -> media/README.md
 docs/                the guide, with figures
-tests/               pytest: C/Python player equality, sim, fit and landing checks
-examples/            quickstart.py
+tests/               pytest: C/Python player equality, sim, fit, landing and table-building checks
+examples/            quickstart.py, premove.py
+GUIDE.md             start here: use, tune, make your own moves
 ```
 
 ## Safety

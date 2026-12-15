@@ -105,6 +105,45 @@ class Preset:
                 fr[i] = int(np.clip(fr[i], -cap, cap))
         return q
 
+    # ---- building and editing tables ---------------------------------------------------------------------
+    def insert(self, at: int, frames: Sequence[Sequence[int]], move_ms: Sequence[int], hold_ms: Sequence[int],
+               blend_pct: Optional[Sequence[int]] = None, name: Optional[str] = None) -> "Preset":
+        """a copy with `frames` (ticks relative to the stand) inserted before frame `at`, e.g. a pre-movement
+        before the crouch: ``flip.insert(1, [pose(front_thigh=-30, front_knee=-70), STAND], [400, 300], [300, 300])``.
+        Every later frame keeps its own pose and timing."""
+        frames = [list(map(int, f)) for f in frames]
+        assert all(len(f) == 12 for f in frames), "every frame needs 12 servo values"
+        assert len(frames) == len(move_ms) == len(hold_ms), "one move and one hold per inserted frame"
+        assert 0 < at <= self.n, "insert after frame 0 (the stand): frame 0 is where the player anchors"
+        blend = list(blend_pct) if blend_pct is not None else [100] * len(frames)
+        q = self.copy(name)
+        q.frames[at:at] = frames
+        q.move_ms[at:at] = [int(v) for v in move_ms]
+        q.hold_ms[at:at] = [int(v) for v in hold_ms]
+        q.blend_pct[at:at] = [int(v) for v in blend]
+        return q
+
+    @staticmethod
+    def from_absolute(name: str, stand_ticks: Sequence[int], poses: Sequence[Sequence[int]],
+                      move_ms: Sequence[int], hold_ms: Sequence[int], description: str = "") -> "Preset":
+        """a table from poses in ABSOLUTE servo ticks (0..1023), e.g. read off the robot in a teach / servo-studio
+        mode: each frame = pose - stand.  `stand_ticks` is the robot's stand read the same way, the reference
+        every frame is measured from.  Frame 0 (the stand itself) is added for you."""
+        rows = [[0] * 12] + [[int(p[i]) - int(stand_ticks[i]) for i in range(12)] for p in poses]
+        return Preset(name=name, frames=rows, move_ms=[1000] + list(move_ms), hold_ms=[500] + list(hold_ms),
+                      stand_ticks=list(map(int, stand_ticks)), description=description)
+
+    def rebase(self, reference: Sequence[int], name: Optional[str] = None) -> "Preset":
+        """the same ABSOLUTE poses measured from another reference pose (absolute ticks): frames +
+        (old stand - reference).  Use it when the player will anchor to a different pose than the one the table
+        was written for - e.g. when a separate pre-movement leaves the robot in a crouch and the flip starts
+        from there.  Frame 0 becomes (old stand - reference), so the first ramp goes back to the old stand."""
+        d = [int(self.stand_ticks[i]) - int(reference[i]) for i in range(12)]
+        q = self.copy(name)
+        q.frames = [[fr[i] + d[i] for i in range(12)] for fr in self.frames]
+        q.stand_ticks = list(map(int, reference))
+        return q
+
     def table(self) -> str:
         """a readable table (degrees) of the right-side servos (the left mirror them)"""
         cols = [1, 2, 7, 8]
@@ -175,6 +214,21 @@ class Preset:
                 f"static const bf_table_t {symbol} = {{\n    \"{self.name}\", {self.n},\n"
                 f"    {symbol}_frames, {symbol}_move_ms, {symbol}_hold_ms, {symbol}_blend_pct\n}};\n\n"
                 f"#endif\n")
+
+
+STAND = [0] * 12                  # the reference pose itself, as a frame
+
+
+def pose(front_thigh: float = 0.0, front_knee: float = 0.0, rear_thigh: float = 0.0, rear_knee: float = 0.0,
+         hips: Sequence[float] = (0.0, 0.0, 0.0, 0.0)) -> List[int]:
+    """a frame (12 ticks relative to the stand) from RIGHT-side angles in degrees from the stand; the left legs
+    get the mirror image (minus), the same convention as every table here (see Preset.table()).
+    `hips` = FR, FL, RR, RL hip in degrees, passed as they are (not mirrored): check the sign on your robot first.
+    Example: the K7 crouch is pose(front_thigh=-31, front_knee=-74, rear_thigh=-46, rear_knee=-12)."""
+    t = lambda deg: int(round(deg / DEG_PER_TICK))
+    h = [t(v) for v in hips]
+    return [h[0], t(front_thigh), t(front_knee), h[1], -t(front_thigh), -t(front_knee),
+            h[2], t(rear_thigh), t(rear_knee), h[3], -t(rear_thigh), -t(rear_knee)]
 
 
 def mirror_check(p: Preset) -> int:

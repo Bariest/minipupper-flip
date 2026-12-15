@@ -24,7 +24,7 @@ import numpy as np
 
 from .keyframes import Preset
 from .robot import ENSEMBLE, ENSEMBLE_FLOORS, FITTED, Floor, Robot, ServoModel
-from .sim import landing_score, score, simulate
+from .sim import landing_score, score, screen_score, simulate
 
 PAIRS = {"front_thigh": (1, 4), "front_knee": (2, 5), "rear_thigh": (7, 10), "rear_knee": (8, 11)}
 
@@ -45,7 +45,7 @@ def landing_set(volts=(12.0, 12.6, 13.2)) -> List[Tuple[ServoModel, Floor]]:
     return [(sm.at(v), fl) for v in volts for sm, fl in zip(ENSEMBLE, ENSEMBLE_FLOORS)]
 
 
-OBJECTIVES = {"flip": score, "landing": landing_score}
+OBJECTIVES = {"flip": score, "landing": landing_score, "screen": screen_score}
 
 
 @dataclass
@@ -121,7 +121,7 @@ def rail_penalty(p: Preset, margin: int = 6) -> float:
 class Objective:
     def __init__(self, robots: Optional[List[Tuple[ServoModel, Floor]]] = None, kind: str = "flip"):
         self.robots = robots or robust_set()
-        self.robot = Robot()
+        self.robot = Robot(screen_contact=(kind == "screen"))
         self.score = OBJECTIVES[kind]
 
     def evaluate(self, p: Preset, detail: bool = False):
@@ -137,7 +137,10 @@ def describe(outs: List[Dict]) -> str:
     return (f"turned {np.mean(r):.0f} deg at touchdown ({min(r):.0f}-{max(r):.0f}), "
             f"rocks back {np.mean(ov):.0f} deg (max {max(ov):.0f}), "
             f"paws first {sum(o['first_touch'] == 'paws' for o in outs)}/{len(outs)}, "
-            f"upright {sum(o['upright'] for o in outs)}/{len(outs)}")
+            f"upright {sum(o['upright'] for o in outs)}/{len(outs)}"
+            + (f", screen hits the floor {sum(o['screen_hit'] for o in outs)}/{len(outs)} "
+               f"(closest {min(o['screen_margin_mm'] for o in outs):.0f} mm before the paws)"
+               if "screen_hit" in outs[0] else ""))
 
 
 _W: Dict[str, object] = {}

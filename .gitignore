@@ -6,3 +6,4 @@ venv/
 firmware/host/play_table
 firmware/host/play_table.exe
 /*.mp4
+/my_flip*.json

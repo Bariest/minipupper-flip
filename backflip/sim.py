@@ -37,6 +37,8 @@ class FlipResult:
     accel_g: np.ndarray           # what an accelerometer on the body reads, |a| in g
     qpos: np.ndarray              # the full MuJoCo state (positions) for rendering (N x nq)
     metrics: Dict[str, float] = field(default_factory=dict)
+    screen: Optional[np.ndarray] = None    # the display touches the floor (Robot(screen_contact=True) only)
+    screen_z: Optional[np.ndarray] = None  # height of the display's lowest corner, m
 
     def summary(self) -> str:
         m = self.metrics
@@ -68,6 +70,7 @@ def simulate(preset: Preset, servo: ServoModel = FITTED, floor: Floor = Floor(),
     S, TQ = np.zeros((n, 12)), np.zeros((n, 12))
     P, RL, Z, X, F, B, A = (np.zeros(n) for _ in range(7))
     Q = np.zeros((n, m.nq))
+    SC, SZ = np.zeros(n, bool), np.zeros(n)
     F = F.astype(int)
     B = B.astype(bool)
     rot, prev = 0.0, None
@@ -89,13 +92,17 @@ def simulate(preset: Preset, servo: ServoModel = FITTED, floor: Floor = Floor(),
         S[k] = rb.servo_angles()
         TQ[k] = d.actuator_force
         F[k], B[k] = rb.contacts()
+        SZ[k] = rb.screen_low()
+        if rb.display and rb.screen_contact:
+            SC[k] = rb.screen_touch()
         v = d.qvel[rb.root_v:rb.root_v + 3].copy()
         A[k] = np.linalg.norm((v - v_prev) / (FLUSH_MS / 1000.0) + np.array([0.0, 0.0, G])) / G
         v_prev = v
     off = P[t < 0.5].mean()
     P -= off
     R = d.xmat[rb.base].reshape(3, 3)
-    res = FlipResult(t=t, cmd=cmd, servo=S, torque=TQ, pitch=P, roll=RL, z=Z, x=X - X[0], feet=F, body=B, accel_g=A, qpos=Q)
+    res = FlipResult(t=t, cmd=cmd, servo=S, torque=TQ, pitch=P, roll=RL, z=Z, x=X - X[0], feet=F, body=B, accel_g=A, qpos=Q,
+                     screen=SC if (rb.display and rb.screen_contact) else None, screen_z=SZ if rb.display else None)
     res.metrics = measure(res, upright_end=float(R[2, 2]), offset=off)
     return res
 
@@ -135,7 +142,23 @@ def measure(r: FlipResult, upright_end: float, offset: float = 0.0) -> Dict[str,
         apex_m=float(r.z[i_off:i_land + 1].max() - r.z[0]) if i_land > i_off else 0.0,
         peak_rate_dps=float(rate[: i_td + 1].max()), rot_takeoff=float(r.pitch[i_off]),
         body_ms=float(FLUSH_MS * r.body[i_land:].sum()), peak_g=float(r.accel_g[i_land:i_land + 40].max()),
+        **screen_metrics(r, i_off),
     )
+
+
+def screen_metrics(r: FlipResult, i_off: int) -> Dict[str, float]:
+    """the display (screen) at the landing:
+    screen_margin_mm  how close its lowest corner came to the floor between take-off and the first paw contact
+                      (> 0: the paws got there first; it is measured even when the screen cannot collide)
+    screen_hit        it touched the floor at any time after take-off (needs Robot(screen_contact=True))"""
+    if r.screen_z is None:
+        return {}
+    paw = np.where((np.arange(len(r.t)) > i_off) & (r.feet > 0))[0]
+    i_paw = int(paw[0]) if len(paw) else len(r.t) - 1
+    out = dict(screen_margin_mm=float(1000.0 * r.screen_z[i_off:i_paw + 1].min()) if i_paw >= i_off else 0.0)
+    if r.screen is not None:
+        out["screen_hit"] = bool(r.screen[i_off:].any())
+    return out
 
 
 def landing_score(m: Dict[str, float]) -> float:
@@ -147,6 +170,15 @@ def landing_score(m: Dict[str, float]) -> float:
     if not m["upright"]:
         s -= 200.0
     return s
+
+
+def screen_score(m: Dict[str, float], margin_mm: float = 12.0) -> float:
+    """The landing score, plus: the display must never touch the floor, and when the paws arrive it should still be
+    at least `margin_mm` above it (needs Robot(screen_contact=True))."""
+    s = landing_score(m)
+    if m.get("screen_hit", False):
+        s -= 60.0
+    return s - 2.0 * max(0.0, margin_mm - m.get("screen_margin_mm", 0.0))
 
 
 def score(metrics: Dict[str, float], target: float = 355.0, over: float = 390.0) -> float:

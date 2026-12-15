@@ -1,0 +1,20 @@
+{
+ "name": "Backflip 2",
+ "description": "A Mini Pupper maker's hand-made backflip table (shared as \"\u30d0\u30af\u8ee2\", made in a foot-position keyframe tool), converted to servo ticks. The Backflip button in the minipupperesp firmware (BF_T80). On the real robot it lands paws first on Strong (12 V). In the sim it needs the 13-14.5 V setting, which is where the fitted servo model matches the real robot.",
+ "units": "frames: ticks relative to the stand, servos 1..12 (FR hip/thigh/knee, FL, RR, RL); 1 tick = 0.3027 deg; times in ms",
+ "stand_ticks": [511, 511, 511, 511, 511, 511, 511, 511, 511, 511, 511, 511],
+ "frames": [
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    [0, -91, -229, 0, 93, 229, 0, -138, -72, 0, 137, 71],
+    [0, -150, 63, 0, 150, -64, 0, -144, -46, 0, 143, 45],
+    [0, -200, 9, 0, 200, -9, 0, -239, -6, 0, 238, 6],
+    [0, -395, -448, 0, 396, 447, 0, 182, 388, 0, -182, -389],
+    [0, -361, -447, 0, 361, 460, 0, -243, -34, 0, 243, 33],
+    [0, 74, -40, 0, -73, 40, 0, 227, 120, 0, -228, -122],
+    [0, 149, -9, 0, -147, 9, 0, 227, 118, 0, -227, -119],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+ ],
+ "move_ms": [1000, 600, 16, 20, 61, 67, 33, 109, 600],
+ "hold_ms": [500, 300, 20, 52, 41, 100, 44, 162, 300],
+ "blend_pct": [100, 100, 100, 100, 100, 100, 100, 100, 100]
+}
