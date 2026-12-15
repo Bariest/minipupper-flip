@@ -35,7 +35,7 @@ python scripts/simulate.py backflip2 --volts 13.8 --video bf2.mp4    # slow-moti
 python examples/quickstart.py                                        # sim vs a real flip, and a what-if edit
 ```
 
-> **Why `--volts 13.8`?** The real robot runs at about 12.2 V, but its servos are a bit stronger than the sim's. The real robot at 12.2 V turns about as far as the sim does at 13.8 V, so the sim's voltage works as a correction knob. Backflip 2 at the sim's default 12 V under-rotates. [docs/08](docs/08-making-flips.md) shows the comparison.
+> **Why `--volts 13.8`?** The sim was fitted to 36 flips recorded before the servos were re-calibrated. The robot today, on Strong gains at about 12.2 V, turns about as far as the sim does at 13.8 V, so the sim's voltage works as a correction knob. Backflip 2 at the sim's default 12 V under-rotates. [docs/08](docs/08-making-flips.md) shows the comparison.
 
 A line of output reads like this:
 
